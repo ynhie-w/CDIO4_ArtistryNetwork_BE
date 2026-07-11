@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model artwork {
+  id             Int              @id @default(autoincrement())
+  title          String           @db.Text
+  description    String?          @db.Text
+  price          Float?
+  status         String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime
+  dimensions     String?
+  imageUrls      String           @db.Text
+  authorId       Int
+  categoryId     Int
+  views          Int              @default(0)
+  user           user             @relation(fields: [authorId], references: [id], map: "Artwork_authorId_fkey")
+  category       category         @relation(fields: [categoryId], references: [id], map: "Artwork_categoryId_fkey")
+  artworkhashtag artworkhashtag[]
+  comment        comment[]
+  reaction       reaction[]
+
+  @@index([authorId], map: "Artwork_authorId_fkey")
+  @@index([categoryId], map: "Artwork_categoryId_fkey")
+}
+
+model artworkhashtag {
+  artworkId Int
+  hashtagId Int
+  artwork   artwork @relation(fields: [artworkId], references: [id], map: "ArtworkHashtag_artworkId_fkey")
+  hashtag   hashtag @relation(fields: [hashtagId], references: [id], map: "ArtworkHashtag_hashtagId_fkey")
+
+  @@id([artworkId, hashtagId])
+  @@index([hashtagId], map: "ArtworkHashtag_hashtagId_fkey")
+}
+
+model category {
+  id      Int       @id @default(autoincrement())
+  name    String    @unique(map: "Category_name_key")
+  artwork artwork[]
+}
+
+model comment {
+  id         Int      @id @default(autoincrement())
+  content    String
+  image_user String   @db.Text
+  parentId   Int
+  authorId   Int
+  artworkId  Int
+  createdAt  DateTime @default(now())
+  name_user  String
+  isDeleted  Boolean  @default(false)
+  artwork    artwork  @relation(fields: [artworkId], references: [id], map: "Comment_artworkId_fkey")
+  user       user     @relation(fields: [authorId], references: [id], map: "Comment_authorId_fkey")
+
+  @@index([artworkId], map: "Comment_artworkId_fkey")
+  @@index([authorId], map: "Comment_authorId_fkey")
+}
+
+model follows {
+  followerId                     Int
+  followingId                    Int
+  user_follows_followerIdTouser  user @relation("follows_followerIdTouser", fields: [followerId], references: [id], map: "Follows_followerId_fkey")
+  user_follows_followingIdTouser user @relation("follows_followingIdTouser", fields: [followingId], references: [id], map: "Follows_followingId_fkey")
+
+  @@id([followerId, followingId])
+  @@index([followingId], map: "Follows_followingId_fkey")
+}
+
+model hashtag {
+  id             Int              @id @default(autoincrement())
+  name           String           @unique(map: "Hashtag_name_key")
+  artworkhashtag artworkhashtag[]
+}
+
+model message {
+  id                            Int      @id @default(autoincrement())
+  content                       String   @db.Text
+  createdAt                     DateTime @default(now())
+  senderId                      Int
+  receiverId                    Int
+  read                          Boolean  @default(false)
+  user_message_receiverIdTouser user     @relation("message_receiverIdTouser", fields: [receiverId], references: [id], onDelete: Cascade, map: "Message_receiverId_fkey")
+  user_message_senderIdTouser   user     @relation("message_senderIdTouser", fields: [senderId], references: [id], onDelete: Cascade, map: "Message_senderId_fkey")
+
+  @@index([receiverId], map: "Message_receiverId_fkey")
+  @@index([senderId, receiverId], map: "Message_senderId_receiverId_idx")
+}
+
+model notification {
+  id                                 Int      @id @default(autoincrement())
+  receiverId                         Int
+  senderId                           Int
+  type                               String
+  entityId                           Int?
+  read                               Boolean  @default(false)
+  createdAt                          DateTime @default(now())
+  title                              String   @default("") @db.VarChar(255)
+  message                            String   @db.Text
+  user_notification_receiverIdTouser user     @relation("notification_receiverIdTouser", fields: [receiverId], references: [id], map: "Notification_receiverId_fkey")
+  user_notification_senderIdTouser   user     @relation("notification_senderIdTouser", fields: [senderId], references: [id], map: "Notification_senderId_fkey")
+
+  @@index([receiverId], map: "Notification_receiverId_fkey")
+  @@index([senderId], map: "Notification_senderId_fkey")
+}
+
+model reaction {
+  userId         Int
+  artworkId      Int
+  reactionTypeId Int
+  createdAt      DateTime     @default(now())
+  artwork        artwork      @relation(fields: [artworkId], references: [id], map: "Reaction_artworkId_fkey")
+  reactiontype   reactiontype @relation(fields: [reactionTypeId], references: [id], map: "Reaction_reactionTypeId_fkey")
+  user           user         @relation(fields: [userId], references: [id], map: "Reaction_userId_fkey")
+
+  @@id([userId, artworkId])
+  @@index([artworkId], map: "Reaction_artworkId_fkey")
+  @@index([reactionTypeId], map: "Reaction_reactionTypeId_fkey")
+}
+
+model reactiontype {
+  id       Int        @id @default(autoincrement())
+  name     String     @unique(map: "ReactionType_name_key")
+  reaction reaction[]
+}
+
+model role {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique(map: "Role_name_key")
+  description String?
+  user        user[]
+}
+
+model user {
+  id                                         Int            @id @default(autoincrement())
+  name                                       String
+  avatarUrl                                  String?        @db.Text
+  phone                                      String?        @unique(map: "User_phone_key")
+  email                                      String         @unique(map: "User_email_key")
+  password                                   String         @db.Text
+  createdAt                                  DateTime       @default(now())
+  roleId                                     Int
+  bio                                        String?        @db.Text
+  coverPhotoUrl                              String?        @db.Text
+  skills                                     String?        @db.LongText
+  artwork                                    artwork[]
+  comment                                    comment[]
+  follows_follows_followerIdTouser           follows[]      @relation("follows_followerIdTouser")
+  follows_follows_followingIdTouser          follows[]      @relation("follows_followingIdTouser")
+  message_message_receiverIdTouser           message[]      @relation("message_receiverIdTouser")
+  message_message_senderIdTouser             message[]      @relation("message_senderIdTouser")
+  notification_notification_receiverIdTouser notification[] @relation("notification_receiverIdTouser")
+  notification_notification_senderIdTouser   notification[] @relation("notification_senderIdTouser")
+  reaction                                   reaction[]
+  role                                       role           @relation(fields: [roleId], references: [id], map: "User_roleId_fkey")
+
+  @@index([roleId], map: "User_roleId_fkey")
+}
